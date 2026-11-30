@@ -25,6 +25,7 @@ public sealed class LabelEvaluator
 {
     private readonly Dictionary<string, string> ids = new Dictionary<string, string>(StringComparer.Ordinal);
     private readonly CultureInfo culture;
+    internal CultureInfo Culture => culture;
     public SchemaSnapshot Schema { get; }
 
     public LabelEvaluator(SchemaSnapshot source, IEnumerable<LabelRule> rules, CultureInfo? culture = null,
@@ -63,8 +64,7 @@ public sealed class LabelEvaluator
         {
             if (string.IsNullOrEmpty(format)) return "";
             if (calculation.Source.Format == XDataFormat.None) return rule.Empty;
-            if (!ids.TryGetValue(format, out var id)) throw new InvalidOperationException("Формат не включён в снимок вычисления.");
-            var result = calculation.Find(id)!;
+            var result = ShelfResult(calculation, format);
             if (result.IsError) { errors.Add(result.Error ?? "Ошибка формата."); return rule.Error; }
             var references = result.Formula.Fragments.Where(fragment => fragment.Reference != null);
             if (references.Any() && references.All(reference => IsEmpty(ReferenceValue(calculation, reference)))) return rule.Empty;
@@ -72,7 +72,13 @@ public sealed class LabelEvaluator
         }
     }
 
-    private static object? ReferenceValue(ObjectCalculation calculation, FormatFragment reference)
+    internal CalculatedValue ShelfResult(ObjectCalculation calculation, string format)
+    {
+        if (!ids.TryGetValue(format, out var id)) throw new InvalidOperationException("Формат не включён в снимок вычисления.");
+        return calculation.Find(id)!;
+    }
+
+    internal static object? ReferenceValue(ObjectCalculation calculation, FormatFragment reference)
     {
         var id = reference.Reference!;
         if (!reference.IsExplicitEntityProperty && calculation.Schema.Parameters.ContainsKey(id)) return calculation.Value(id);

@@ -298,6 +298,100 @@ public sealed class CoreTests
         Assert.Null(TargetBinding.Resolve<string>(null, _ => false, () => null, () => Array.Empty<string>(), out _));
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("100000042")]
+    public void MissingTargetHandleUsesMatchingArrowTargetAndUpdatesText(string oldHandle)
+    {
+        const string deviceId = "12345678-0123-4567-89ab-0123456789ab";
+        const string recoveredHandle = "100000049";
+        var data = new LeaderData { Target = oldHandle, TargetId = deviceId.ToUpperInvariant(), Rule = "MOTOR", Text = "М1\\P7,50 кВт" };
+        Assert.True(LeaderData.TryRead(data.Write(), out var saved, out _));
+        var rule = Rules().Find(saved!.Rule)!;
+        var layout = Enumerable.Range(0, 10_000).Select(i => (Bounds(100 + i, 101 + i),
+            (Handle: i.ToString("X"), DeviceId: (string?)null, Template: "CABLE", Type: "Line", Distance: 3.0, Order: i)))
+            .Concat(new[] {
+                (Bounds(-.05, .05), (recoveredHandle, (string?)deviceId, "MOTOR", "BlockReference", .05, 10_000)),
+                (Bounds(0, 0), ("100000050", (string?)"different", "MOTOR", "BlockReference", 0.0, 10_001)),
+                (Bounds(0, 1), ("100000051", (string?)null, "CABLE", "Line", 0.0, 10_002))
+            });
+        var index = new TargetSpatialIndex<(string Handle, string? DeviceId, string Template, string Type, double Distance, int Order)>(layout);
+        var crossing = index.Crossing(new Point3(0, 0), .1);
+        Assert.Equal(3, crossing.Count);
+        var recovered = TargetBinding.Resolve<string>(null, _ => false, () => TargetGeometry.Nearest(crossing
+            .Select(entry => (Entry: entry, Rank: TargetBinding.ArrowPriority(saved.TargetId, entry.DeviceId,
+                rule.Accepts(entry.Template, entry.Type))))
+            .Where(item => item.Rank.HasValue)
+            .Select(item => new TargetCandidate(item.Entry.Handle, item.Entry.Distance, item.Entry.Order, item.Rank!.Value)), .1)?.Handle,
+            () => throw new InvalidOperationException("An identity match at the arrow must win first."), out var offTarget);
+        Assert.Equal(recoveredHandle, recovered);
+        Assert.False(offTarget);
+
+        var evaluator = new LabelEvaluator(Schema(), new[] { rule }, Ru);
+        var label = evaluator.Evaluate(Target("MOTOR", ("Device_Number", "М1"), ("Power", 11.0)), rule);
+        var plan = new LeaderUpdatePlan(saved, saved.Text, recovered, deviceId, label);
+        Assert.Equal("М1\\P11,00 кВт", plan.Text);
+        Assert.True(plan.Rebound);
+        Assert.Equal(recoveredHandle, plan.Data.Target);
+        Assert.False(new LeaderUpdatePlan(plan.Data, plan.Text, recovered, deviceId, label).Changed);
+
+        static TargetBounds Bounds(double min, double max) => new(new Point3(min, 0), new Point3(max, 0));
+    }
+
+    [Fact]
+    public void MissingIdentityOnlyFallsBackToCompatibleRuleAfterDeviceLookup()
+    {
+        var rule = Rules().Find("MOTOR")!;
+        Assert.True(rule.Accepts("motor", "blockreference"));
+        Assert.False(rule.Accepts("CABLE", "BlockReference"));
+        Assert.False(rule.Accepts("MOTOR", "Line"));
+        Assert.Null(TargetBinding.ArrowPriority("wanted", "other", ruleMatches: false));
+        Assert.Equal(1, TargetBinding.ArrowPriority("", null, ruleMatches: true));
+        string SearchRule() => "rule";
+        Assert.Equal("device", TargetBinding.Resolve<string>(null, _ => false, () => null, () => new[] { "device" }, out var off, SearchRule));
+        Assert.True(off);
+        Assert.Equal("rule", TargetBinding.Resolve<string>(null, _ => false, () => null, () => Array.Empty<string>(), out off, SearchRule));
+        Assert.False(off);
+        Assert.Null(TargetBinding.Resolve<string>(null, _ => false, () => null, () => new[] { "a", "b" }, out off, SearchRule));
+        Assert.False(off);
+    }
+
+    [Fact]
+    public void ArrowWindowChecksAllCoordinatesAndIncludesCrossingExtents()
+    {
+        var index = new TargetSpatialIndex<string>(new[] {
+            (new TargetBounds(new Point3(-20, -1), new Point3(20, .25)), "crosses"),
+            (new TargetBounds(new Point3(0, 0, 7), new Point3(0, 20, 8)), "different Z"),
+            (new TargetBounds(new Point3(0, .2), new Point3(0, .5)), "edge"),
+            (new TargetBounds(new Point3(0, 4), new Point3(0, 6)), "different Y"),
+        });
+        Assert.Equal(new[] { "crosses", "edge" }, index.Crossing(new Point3(0, 0), .2).OrderBy(item => item));
+        Assert.Empty(index.Crossing(new Point3(0, -100), .2));
+    }
+
+    [Fact]
+    public void DiagnosticsShowSourceNestedFormulaInputsResultsAndErrors()
+    {
+        var schema = Schema();
+        schema.Schema!.FindParameter("GC_Name")!.Format = "=@@[GC_HDGroup] & ':' & @@[\"PART_CODE\"]";
+        var rule = new LabelRule { Id = "R", Top = "@@[GC_Name]", Bottom = "=1 / 0" };
+        var baseTarget = Target("MOTOR", ("GC_HDGroup", "3"));
+        var target = new EntityDataSnapshot(baseTarget.Handle, baseTarget.EntityType, baseTarget.XData, baseTarget.Records,
+            entityProperties: new EntityProperties(new[] { KeyValuePair.Create("PART_CODE", "A-17") }, 2.5));
+        var engine = new LabelEvaluator(schema, new[] { rule }, Ru);
+        var calculation = engine.Calculate(target);
+
+        var source = string.Join("\n", UpdateDiagnostics.Source(target, calculation.Source));
+        Assert.Contains("1001=\"BobrovXDATA\"", source);
+        Assert.Contains("1000=\"GC_HDGroup\", 1000=\"3\"", source);
+        Assert.Contains("\"PART_CODE\"=\"A-17\"", source);
+        Assert.Contains("geomLength=\"2.5\"", source);
+        var formulas = UpdateDiagnostics.Formulas(engine, calculation, rule).ToArray();
+        Assert.Contains(formulas, line => line.Contains("TOP") && line.Contains("CalculatedString=\"3:A-17\""));
+        Assert.Contains(formulas, line => line.StartsWith("GC_Name") && line.Contains("@@[GC_HDGroup]=\"3\"") && line.Contains("=\"A-17\""));
+        Assert.Contains(formulas, line => line.StartsWith("BOTTOM") && line.Contains("=1 / 0") && line.Contains("ошибка=\""));
+    }
+
     [Fact]
     public void DeferredRegenRunsOnceAndDoesNotReenter()
     {

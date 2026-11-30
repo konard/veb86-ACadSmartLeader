@@ -164,7 +164,7 @@ public sealed class Commands
         var schema = Plugin.For(document).Schema.Get(); var rules = NodLabelStore.Read(tr, document.Database, out _);
         var resolver = new TargetResolver(tr, document.Database, schema);
         if (!LeaderUpdater.Arrow(leader, out var arrow)) throw new InvalidOperationException("Требуется одна стрелка.");
-        var target = resolver.Resolve(data!, arrow, leader.OwnerId, TargetGeometry.Tolerance(leader.TextHeight, Plugin.Settings.Tolerance), out _);
+        var target = resolver.Resolve(data!, arrow, leader.OwnerId, TargetGeometry.Tolerance(leader.TextHeight, Plugin.Settings.Tolerance), rules, out _);
         var edit = data!;
         Point3d? rebindPoint = null;
         while (true)
