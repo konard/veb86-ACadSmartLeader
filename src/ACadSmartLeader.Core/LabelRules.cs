@@ -20,6 +20,10 @@ public sealed class LabelRule
     public string Layer { get; set; } = "";
     public JsonObject Extra { get; } = new JsonObject();
     public override string ToString() => Caption + " (" + Id + ")";
+    internal bool Accepts(string? template, string entityType) => AcceptsEntity(entityType) &&
+        (Templates.Count == 0 || Templates.Contains(template ?? "", StringComparer.OrdinalIgnoreCase));
+    internal bool AcceptsEntity(string entityType) =>
+        EntityTypes.Count == 0 || EntityTypes.Contains(entityType, StringComparer.OrdinalIgnoreCase);
     public LabelRule WithFormats(string? top, string? bottom)
     {
         var copy = (LabelRule)MemberwiseClone();
@@ -34,9 +38,11 @@ public sealed class LabelRules
     public List<LabelRule> Rules { get; } = new List<LabelRule>();
     public JsonObject Extra { get; } = new JsonObject();
 
+    public LabelRule? Find(string? ruleId) => Rules.FirstOrDefault(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+
     public LabelRule? Select(string? ruleId, string? template, string entityType)
     {
-        var explicitRule = Rules.FirstOrDefault(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+        var explicitRule = Find(ruleId);
         // A removed group rule leaves the leader's text intact until the rule is restored or replaced.
         return explicitRule ?? (HasGroupSuffix(ruleId) ? null : SelectAutomatic(template, entityType, group: false));
     }
@@ -47,8 +53,7 @@ public sealed class LabelRules
 
     private LabelRule? SelectAutomatic(string? template, string entityType, bool group)
     {
-        bool Accepts(LabelRule rule) => HasGroupSuffix(rule.Id) == group &&
-            (rule.EntityTypes.Count == 0 || rule.EntityTypes.Contains(entityType, StringComparer.OrdinalIgnoreCase));
+        bool Accepts(LabelRule rule) => HasGroupSuffix(rule.Id) == group && rule.AcceptsEntity(entityType);
         return Rules.FirstOrDefault(rule => Accepts(rule) && rule.Templates.Contains(template ?? "", StringComparer.OrdinalIgnoreCase)) ??
             Rules.FirstOrDefault(rule => Accepts(rule) && rule.Templates.Count == 0);
     }

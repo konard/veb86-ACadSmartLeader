@@ -18,7 +18,10 @@ public sealed class TargetCandidate
     public string Handle { get; }
     public double Distance { get; }
     public int DrawOrder { get; }
-    public TargetCandidate(string handle, double distance, int drawOrder) { Handle = handle; Distance = distance; DrawOrder = drawOrder; }
+    public int Priority { get; }
+    public TargetCandidate(string handle, double distance, int drawOrder) : this(handle, distance, drawOrder, 0) { }
+    public TargetCandidate(string handle, double distance, int drawOrder, int priority)
+    { Handle = handle; Distance = distance; DrawOrder = drawOrder; Priority = priority; }
 }
 
 public static class TargetGeometry
@@ -32,7 +35,7 @@ public static class TargetGeometry
 
     public static TargetCandidate? Nearest(IEnumerable<TargetCandidate> candidates, double tolerance) => candidates
         .Where(c => !double.IsNaN(c.Distance) && c.Distance >= 0 && c.Distance <= tolerance)
-        .OrderBy(c => c.Distance).ThenByDescending(c => c.DrawOrder).FirstOrDefault();
+        .OrderBy(c => c.Priority).ThenBy(c => c.Distance).ThenByDescending(c => c.DrawOrder).FirstOrDefault();
 
     public static Point3 ClosestOnSegment(Point3 p, Point3 a, Point3 b)
     {

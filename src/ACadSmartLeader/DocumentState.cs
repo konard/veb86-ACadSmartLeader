@@ -91,8 +91,9 @@ internal sealed class DocumentState : IDisposable
     }
     private void CommandFailed(object sender, CommandEventArgs e)
     { if (e.GlobalCommandName == "SL_UPDATE") Schedule.Complete(); }
+    public static bool TraceEnabled => Environment.GetEnvironmentVariable("SMARTLEADER_TRACE") == "1";
     public void Trace(string message)
-    { if (Environment.GetEnvironmentVariable("SMARTLEADER_TRACE") == "1") document.Editor.WriteMessage("\n[ACadSmartLeader] " + message); }
+    { if (TraceEnabled) document.Editor.WriteMessage("\n[ACadSmartLeader] " + message); }
     public void Dispose()
     {
         document.Database.ObjectModified -= ObjectChanged; document.Database.ObjectErased -= ObjectErased;
