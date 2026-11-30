@@ -74,7 +74,6 @@ internal static class LeaderUpdater
                 Action<string>? targetTrace = trace == null ? null : message => Step(2, handle, message);
                 var target = resolver.Resolve(data, arrow, leader.OwnerId, TargetGeometry.Tolerance(leader.TextHeight, Plugin.Settings.Tolerance),
                     rules, out var offTarget, targetTrace);
-                if (offTarget) Warn(handle + ": цель найдена по DEVICE_ID; стрелка не на объекте.");
                 if (target == null)
                 {
                     if (trace != null)
@@ -85,6 +84,7 @@ internal static class LeaderUpdater
                     work.Add((leader, data, null, null, null));
                     continue;
                 }
+                if (offTarget) Warn(handle + ": стрелка вне допуска цели " + target.Handle + ".");
                 try
                 {
                     var source = resolver.Values(target);
