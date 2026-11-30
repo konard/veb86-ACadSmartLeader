@@ -77,7 +77,11 @@ internal static class LeaderUpdater
                 if (offTarget) Warn(handle + ": цель найдена по DEVICE_ID; стрелка не на объекте.");
                 if (target == null)
                 {
-                    if (trace != null) Step(2, handle, "Цель не найдена.");
+                    if (trace != null)
+                    {
+                        Step(2, handle, "Цель не найдена.");
+                        Step(3, handle, "Чтение пропущено: цель не найдена.");
+                    }
                     work.Add((leader, data, null, null, null));
                     continue;
                 }

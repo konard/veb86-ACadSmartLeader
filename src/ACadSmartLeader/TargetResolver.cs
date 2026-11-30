@@ -188,9 +188,14 @@ internal sealed class TargetResolver
     private IEnumerable<ObjectId> InDrawOrder(ObjectId owner)
     {
         var space = (BlockTableRecord)tr.GetObject(owner, OpenMode.ForRead);
-        if (space.DrawOrderTableId.IsNull) return space.Cast<ObjectId>();
+        if (space.DrawOrderTableId.IsNull)
+        {
+            foreach (ObjectId id in space) yield return id;
+            yield break;
+        }
         var drawOrder = (DrawOrderTable)tr.GetObject(space.DrawOrderTableId, OpenMode.ForRead);
-        return drawOrder.GetFullDrawOrder(0).Cast<ObjectId>();
+        using var sorted = drawOrder.GetFullDrawOrder(0);
+        foreach (ObjectId id in sorted) yield return id;
     }
 
     private SpaceTargets Index(ObjectId owner)
