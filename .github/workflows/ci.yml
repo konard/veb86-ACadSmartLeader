@@ -57,6 +57,7 @@ jobs:
       - run: experiments/AssemblySmoke/bin/Release/net48/AssemblySmoke.exe src/ACadSmartLeader/bin/Release/net47/ACadSmartLeader.dll examples/demo-schema.json examples/label-rules.json 23.1
       - run: experiments/AssemblySmoke/bin/Release/net48/AssemblySmoke.exe src/ACadSmartLeader/bin/Release/net48/ACadSmartLeader.dll examples/demo-schema.json examples/label-rules.json 24.0
       - run: dotnet experiments/AssemblySmoke/bin/Release/net8.0/AssemblySmoke.dll src/ACadSmartLeader/bin/Release/net8.0-windows/ACadSmartLeader.dll examples/demo-schema.json examples/label-rules.json 25.0
+      - run: dotnet experiments/AssemblySmoke/bin/Release/net8.0/AssemblySmoke.dll src/ACadSmartLeader/bin/Release/net6.0-windows/ACadSmartLeader.dll examples/demo-schema.json examples/label-rules.json nanoCAD
       - run: dotnet run --project experiments/WpfRender -c Release -- artifacts/screenshots
       - shell: pwsh
         run: ./build/package.ps1

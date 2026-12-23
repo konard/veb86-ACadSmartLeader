@@ -67,7 +67,7 @@
 
 ## Сборка и проверки
 
-Требуются Git, .NET SDK 8 и для рендера/пакета — Windows. Лицензия AutoCAD нужна для приёмки, для компиляции используются NuGet reference assemblies.
+Требуются Git, Python 3 (команда `python` для преобразования пространств имён в копиях исходников под `obj`), .NET SDK 8 и для рендера/пакета — Windows. Лицензия AutoCAD нужна для приёмки, для компиляции используются NuGet reference assemblies.
 
 ```sh
 git submodule update --init
@@ -82,7 +82,7 @@ dotnet run --project experiments/WpfRender -c Release -- artifacts/screenshots
 ./build/package.ps1
 ```
 
-CI выполняет тесты Core, три сборки плагина, проверку версий API Autodesk и вычисление формул из каждой изолированной DLL, проверку вставки параметров в обе полки редактора, рендер WPF-диалогов и упаковку. Проверяются диапазоны AutoCAD, команды автозагрузки, полный состав ZIP, повторная упаковка и SHA256. Локально можно проверить упаковку командой `python -m unittest discover -s experiments/PackageCheck -p 'test_*.py'`. [План выпуска](docs/release-plan.md) и [матрица исходного ТЗ](docs/implementation-plan.md) связывают требования с проверками. При разработке на Linux с одним runtime .NET 10 тесты можно запускать с `DOTNET_ROLL_FORWARD=Major`. CI использует .NET 8.
+CI выполняет тесты Core, четыре сборки плагина, проверку вызовов HostMgd и HostDbMgd по SDK nanoCAD 24–26, проверку версий API Autodesk и вычисление формул из каждой изолированной DLL, проверку вставки параметров в обе полки редактора, рендер WPF-диалогов и упаковку. Проверяются диапазоны AutoCAD, команды автозагрузки, полный состав ZIP, повторная упаковка и SHA256. Локально можно проверить упаковку командой `python -m unittest discover -s experiments/PackageCheck -p 'test_*.py'`. [План выпуска](docs/release-plan.md) и [матрица исходного ТЗ](docs/implementation-plan.md) связывают требования с проверками. При разработке на Linux с одним runtime .NET 10 тесты можно запускать с `DOTNET_ROLL_FORWARD=Major`. CI использует .NET 8.
 
 После успешных заданий Core и Windows workflow публикует выпуск автоматически при push в основную ветку с новой версией, при теге `v<версия>` либо при ручном запуске из основной ветки. Перед следующим выпуском согласованно измените `Version` в `Directory.Build.props` и `AppVersion` в `installer/ACadSmartLeader.bundle/PackageContents.xml`; для новой версии задайте новый `ProductCode`, сохраняя `UpgradeCode`. Тег должен совпадать с версией, иначе проверка завершится ошибкой. Готовый выпуск не перезаписывается. PR и push в рабочую ветку только проверяют пакет и сохраняют артефакт, без публикации релиза.
 
